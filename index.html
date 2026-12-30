@@ -243,6 +243,10 @@ body.dark #months strong{color:#ffe2ba}
 #closeDrawer{position:absolute;top:5px;left:calc(var(--drawer) - 31px);width:31px;height:38px;z-index:15;background:none;color:inherit;border:none;font-size:22px;cursor:pointer;padding:0}
 .weekWrap.open .grid tr>:nth-child(n+3){opacity:1;filter:none;pointer-events:auto}
 .weekWrap.open .grid .cell:enabled{pointer-events:auto;cursor:pointer}
+</style><style>
+#weekWrap.open .grid tr>:nth-child(-n+2),#weekWrap.open .grid tr>:nth-child(-n+2) *,#closeDrawer{touch-action:pan-y}
+#weekWrap.open #closeDrawer,#weekWrap.open.dragging tr>:nth-child(n+3){transform:translateX(calc(var(--offset) - var(--drawer)))}
+#weekWrap.open.dragging .grid tr>:nth-child(-n+2){transition:none}
 </style></head><body><main class="panel"><header class="hero"><div class="hero-actions"><button class="share-month" id="shareMonth" title="Listeyi paylaş" aria-label="Listeyi paylaş"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button><button class="settings-open" id="openSettings" aria-label="Ayarlar" title="Ayarlar"><svg viewBox="0 0 24 24"><path d="M3 6h6m4 0h8M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="11" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg></button></div><div class="score"><div class="stat"><strong id="success">%0</strong></div><div class="title"><h1 id="heading"><button id="pick" aria-controls="months" aria-expanded="false">Nizâm-ı Hayât : Aralık</button></h1><p id="subtitle">Günlük ilerleme tablosu</p></div><div class="meter"><i></i></div><div class="stat fail"><strong id="failure">%0</strong></div></div></header><nav id="months" hidden aria-label="Ay seçimi"></nav><nav class="weekNav" aria-label="Hafta seçimi">
 <button class="arrow" id="prevWeek" aria-label="Önceki hafta"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
 <button id="weekHome" title="Bu haftaya dön" aria-live="polite"></button>
@@ -334,17 +338,17 @@ wrap.addEventListener('pointerdown',e=>{
  if(!e.isPrimary||e.button!==0)return;
  ignoreClick=0;
  const x=e.clientX-wrap.getBoundingClientRect().left;
- if(e.target.closest('.cell,#closeDrawer'))return;
+ if(e.target.closest('.cell'))return;
  if(!opened&&x>37&&e.target!==grip)return;
- if(opened&&e.target!==grip&&!e.target.closest('tr>:nth-child(-n+2)'))return;
- drag={id:e.pointerId,x:e.clientX,y:e.clientY,width:wrap.querySelector('th:nth-child(2)').getBoundingClientRect().right-wrap.querySelector('th:first-child').getBoundingClientRect().left,active:false};
+ if(opened&&!e.target.closest('#closeDrawer,tr>:nth-child(-n+2)'))return;
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,width:wrap.querySelector('th:nth-child(2)').getBoundingClientRect().right-wrap.querySelector('th:first-child').getBoundingClientRect().left,active:false,started:e.timeStamp};
 });
 wrap.addEventListener('pointermove',e=>{
  if(!drag||drag.id!==e.pointerId)return;
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
  if(!drag.active){
   if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>6){drag=null;return}
-  if(Math.abs(dx)<5)return;
+  if(Math.abs(dx)<7||Math.abs(dx)<=Math.abs(dy))return;
   drag.active=true;wrap.setPointerCapture(e.pointerId);wrap.classList.add('dragging');
  }
  drag.dx=dx;
@@ -355,10 +359,14 @@ function finishDrag(e){
  const d=drag;drag=null;
  if(!d.active)return;
  ignoreClick=performance.now()+150;
- setPanel(e.type==='pointercancel'||Math.abs(d.dx)<Math.min(44,d.width*.2)?opened:d.dx>0);
+ const delta=e.type==='pointerup'?e.clientX-d.x:d.dx;
+ const threshold=e.timeStamp-d.started<240?17:30;
+ if(e.type==='pointerup'&&(opened?-delta:delta)>=threshold)setPanel(!opened);
+ else {wrap.classList.remove('dragging');wrap.style.removeProperty('--offset')}
 }
 wrap.addEventListener('pointerup',finishDrag);
 wrap.addEventListener('pointercancel',finishDrag);
+wrap.addEventListener('lostpointercapture',e=>{if(e.target===wrap)finishDrag(e)});
 wrap.addEventListener('click',e=>{
  if(!e.target.closest('.cell')&&e.detail&&performance.now()<ignoreClick){e.preventDefault();e.stopPropagation();return}
 },true);
