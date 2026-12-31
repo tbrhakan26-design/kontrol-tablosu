@@ -247,11 +247,21 @@ body.dark #months strong{color:#ffe2ba}
 #weekWrap.open .grid tr>:nth-child(-n+2),#weekWrap.open .grid tr>:nth-child(-n+2) *,#closeDrawer{touch-action:pan-y}
 #weekWrap.open #closeDrawer,#weekWrap.open.dragging tr>:nth-child(n+3){transform:translateX(calc(var(--offset) - var(--drawer)))}
 #weekWrap.open.dragging .grid tr>:nth-child(-n+2){transition:none}
+</style><style>
+html,body{overscroll-behavior-y:none}
+#weekWrap #tablebox{overscroll-behavior:none}
+#weekWrap.open #tablebox,#weekWrap.open #tablebox *{touch-action:pan-y}
+#weekWrap.open #tablebox{overflow-x:hidden}
+#dayControls{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:4px;font-size:11px}
+#dayControls[hidden]{display:none}
+#dayControls button{height:32px;width:39px;border-radius:11px;border:0;background:#e2f1e7;color:#35694a;font-size:21px}
+#dayControls button:disabled{opacity:.35}
+#dayControls:not([hidden])+.hint{display:none}
 </style></head><body><main class="panel"><header class="hero"><div class="hero-actions"><button class="share-month" id="shareMonth" title="Listeyi paylaş" aria-label="Listeyi paylaş"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button><button class="settings-open" id="openSettings" aria-label="Ayarlar" title="Ayarlar"><svg viewBox="0 0 24 24"><path d="M3 6h6m4 0h8M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="11" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg></button></div><div class="score"><div class="stat"><strong id="success">%0</strong></div><div class="title"><h1 id="heading"><button id="pick" aria-controls="months" aria-expanded="false">Nizâm-ı Hayât : Aralık</button></h1><p id="subtitle">Günlük ilerleme tablosu</p></div><div class="meter"><i></i></div><div class="stat fail"><strong id="failure">%0</strong></div></div></header><nav id="months" hidden aria-label="Ay seçimi"></nav><nav class="weekNav" aria-label="Hafta seçimi">
 <button class="arrow" id="prevWeek" aria-label="Önceki hafta"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
 <button id="weekHome" title="Bu haftaya dön" aria-live="polite"></button>
 <button class="arrow" id="nextWeek" aria-label="Sonraki hafta"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></nav>
-<div class="weekWrap" id="weekWrap"><button id="taskGrip" aria-expanded="false" aria-controls="tablebox">Görevler</button><button id="closeDrawer" aria-label="Paneli kapat" hidden>‹</button><div class="tablebox" id="tablebox"><table class="grid"><thead id="thead"></thead><tbody id="tbody"></tbody></table></div></div><p class="hint">Görevleri görmek için soldaki şeridi sağa çek.</p></main><section id="printSheet" aria-hidden="true"></section>
+<div class="weekWrap" id="weekWrap"><button id="taskGrip" aria-expanded="false" aria-controls="tablebox">Görevler</button><button id="closeDrawer" aria-label="Paneli kapat" hidden>‹</button><div class="tablebox" id="tablebox"><table class="grid"><thead id="thead"></thead><tbody id="tbody"></tbody></table></div></div><div id="dayControls" hidden><button aria-label="Önceki günler" id="dayBack">‹</button>Sola kaydırarak kapat<button aria-label="Sonraki günler" id="dayNext">›</button></div><p class="hint">Görevleri görmek için soldaki şeridi sağa çek.</p></main><section id="printSheet" aria-hidden="true"></section>
 <div class="modalback" id="settingsModal"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle"><h2 id="settingsTitle">⚙ Ayarlar</h2><label for="yearSelect">Görüntülenecek yıl</label><select id="yearSelect"><option value="2026">2026 · Aralık</option><option value="2027">2027 · Ocak–Aralık</option></select><label>Görevler ve işaretleme seçenekleri</label><div class="editlist" id="editList"></div><p class="note">Görev adlarını tabloda değiştirebilirsin. Buradan her görevin işaretleme seçeneklerini düzenleyebilir veya görev silebilirsin. Yeni görev için tablonun 13. satırındaki + işaretini kullan.</p><section class="dash" id="dashboard"></section><div class="footer"><button class="btn light" id="closeSettings">Kapat</button></div></section></div>
 <div class="modalback" id="editModal"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="editTitle"><h2 id="editTitle">Görevi düzenle</h2><label for="editName">Görev adı</label><input id="editName" maxlength="120"><label for="editOptions">İşaretleme seçenekleri (virgülle ayır)</label><input id="editOptions" placeholder="✓, 1 saat, 2 saat"><p class="note">Boş ve ✕ durumları otomatik eklenir. Hücreye her dokunuşta sıradaki seçeneğe geçilir.</p><div class="footer"><button class="btn light" id="cancelEdit">Vazgeç</button><button class="btn" id="saveEdit">Kaydet</button></div></section></div>
 <script>
@@ -313,6 +323,17 @@ function syncPanel(){
  grip.setAttribute('aria-label',opened?'Görevleri kapat':'Görevleri aç');
  wrap.querySelectorAll('tr>:nth-child(-n+2)').forEach(cell=>cell.inert=!opened);
 }
+const tableBox=byId('tablebox');
+function dateButtons(){
+ const max=tableBox.scrollWidth-tableBox.clientWidth;
+ byId('dayControls').hidden=!opened||max<2;
+ byId('dayBack').disabled=tableBox.scrollLeft<1;
+ byId('dayNext').disabled=tableBox.scrollLeft>=max-1;
+}
+for(const [id,k] of [['dayBack',-1],['dayNext',1]])byId(id).onclick=()=>{
+ tableBox.scrollLeft+=k*tableBox.querySelector('th:nth-child(3)').getBoundingClientRect().width;dateButtons();
+};
+tableBox.addEventListener('scroll',dateButtons);
 function showDay(){
  const box=byId('tablebox'),today=box.querySelector('th.today');
  if(opened){const available=box.clientWidth-parseFloat(getComputedStyle(box.querySelector("tr")).gridTemplateColumns.split(" ")[0])-parseFloat(getComputedStyle(box.querySelector("tr")).gridTemplateColumns.split(" ")[1]);const count=Math.max(2,Math.min(7,Math.floor(available/41)));wrap.style.setProperty("--daysWidth",(available*7/count)+"px");wrap.dataset.count=count;}
@@ -323,52 +344,67 @@ function showDay(){
  box.scrollLeft=Math.max(0,r.left-edge-Math.floor((+wrap.dataset.count-1)/2)*r.width);
  }
 }
-window.addEventListener("resize",showDay);function setPanel(next){
+window.addEventListener("resize",()=>{showDay();dateButtons()});function setPanel(next){
+ const topBefore=tableBox.scrollTop;
  opened=next;
  document.querySelector('main .hint').textContent=opened?'Günler için yana kaydır. Kapatmak için görevleri sola çek.':'Görevleri görmek için soldaki şeridi sağa çek.';
  wrap.classList.toggle('open',opened);
  wrap.classList.remove('dragging');
  wrap.style.removeProperty('--offset');
- syncPanel();showDay();
+ syncPanel();showDay();dateButtons();tableBox.scrollTop=topBefore;
 }
 byId('closeDrawer').onclick=()=>setPanel(false);
 grip.onclick=e=>{if(!e.detail||performance.now()>ignoreClick)setPanel(!opened)};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&opened&&!document.querySelector('.modalback.show')){setPanel(false);grip.focus()}});
-wrap.addEventListener('pointerdown',e=>{
- if(!e.isPrimary||e.button!==0)return;
- ignoreClick=0;
- const x=e.clientX-wrap.getBoundingClientRect().left;
- if(e.target.closest('.cell'))return;
- if(!opened&&x>37&&e.target!==grip)return;
- if(opened&&!e.target.closest('#closeDrawer,tr>:nth-child(-n+2)'))return;
- drag={id:e.pointerId,x:e.clientX,y:e.clientY,width:wrap.querySelector('th:nth-child(2)').getBoundingClientRect().right-wrap.querySelector('th:first-child').getBoundingClientRect().left,active:false,started:e.timeStamp};
-});
-wrap.addEventListener('pointermove',e=>{
- if(!drag||drag.id!==e.pointerId)return;
- const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
- if(!drag.active){
-  if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>6){drag=null;return}
-  if(Math.abs(dx)<7||Math.abs(dx)<=Math.abs(dy))return;
-  drag.active=true;wrap.setPointerCapture(e.pointerId);wrap.classList.add('dragging');
- }
- drag.dx=dx;
- wrap.style.setProperty('--offset',Math.max(0,Math.min(drag.width,(opened?drag.width:0)+dx))+'px');
-});
-function finishDrag(e){
- if(!drag||drag.id!==e.pointerId)return;
- const d=drag;drag=null;
- if(!d.active)return;
- ignoreClick=performance.now()+150;
- const delta=e.type==='pointerup'?e.clientX-d.x:d.dx;
- const threshold=e.timeStamp-d.started<240?17:30;
- if(e.type==='pointerup'&&(opened?-delta:delta)>=threshold)setPanel(!opened);
- else {wrap.classList.remove('dragging');wrap.style.removeProperty('--offset')}
+let yStart=0;
+document.addEventListener('touchstart',e=>{if(e.touches.length)yStart=e.touches[0].clientY},{capture:true,passive:true});
+document.addEventListener('touchmove',e=>{
+ if(e.touches.length!==1||e.target.closest('.modalback'))return;
+ const y=e.touches[0].clientY;
+ if(y>yStart&&scrollY<=0&&(!tableBox.contains(e.target)||tableBox.scrollTop<=0)&&e.cancelable)e.preventDefault();
+ yStart=y;
+},{capture:true,passive:false});
+function begin(x,y){
+ ignoreClick=0;drag=null;
+ if(!opened&&x-wrap.getBoundingClientRect().left>38)return;
+ const head=wrap.querySelector('th:nth-child(2)');
+ drag={x,y,width:head.offsetWidth+head.previousElementSibling.offsetWidth,active:false};
 }
-wrap.addEventListener('pointerup',finishDrag);
-wrap.addEventListener('pointercancel',finishDrag);
-wrap.addEventListener('lostpointercapture',e=>{if(e.target===wrap)finishDrag(e)});
+function slide(x,y,e){
+ if(!drag)return;
+ const dx=x-drag.x,dy=y-drag.y;
+ if(!drag.active){
+  if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>7){drag=null;return}
+  if(Math.abs(dx)<6||Math.abs(dx)<=Math.abs(dy))return;
+  drag.active=true;wrap.classList.add('dragging');
+ }
+ if(e.cancelable)e.preventDefault();
+ wrap.style.setProperty('--offset',Math.max(0,Math.min(drag.width,(opened?drag.width:0)+dx))+'px');
+}
+function finish(x,y,e,cancel=false){
+ const d=drag;drag=null;
+ if(!d)return;
+ const delta=x-d.x;
+ const swipe=!cancel&&Math.abs(delta)>Math.abs(y-d.y)&&(opened?-delta:delta)>=20;
+ if(d.active||swipe){
+  if(e.cancelable)e.preventDefault();
+  ignoreClick=performance.now()+300;
+  if(swipe)setPanel(!opened);
+  else{wrap.classList.remove('dragging');wrap.style.removeProperty('--offset')}
+ }
+}
+wrap.addEventListener('touchstart',e=>{
+ if(e.touches.length!==1){finish(0,0,e,true);return}
+ const t=e.touches[0];begin(t.clientX,t.clientY);
+},{passive:false});
+wrap.addEventListener('touchmove',e=>{if(e.touches.length===1)slide(e.touches[0].clientX,e.touches[0].clientY,e)},{passive:false});
+wrap.addEventListener('touchend',e=>{const t=e.changedTouches[0];finish(t.clientX,t.clientY,e)},{passive:false});
+wrap.addEventListener('touchcancel',e=>finish(0,0,e,true));
+wrap.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'&&e.button===0)begin(e.clientX,e.clientY)});
+window.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&e.buttons===1)slide(e.clientX,e.clientY,e)});
+window.addEventListener('pointerup',e=>{if(e.pointerType!=='touch')finish(e.clientX,e.clientY,e)});
 wrap.addEventListener('click',e=>{
- if(!e.target.closest('.cell')&&e.detail&&performance.now()<ignoreClick){e.preventDefault();e.stopPropagation();return}
+ if(e.detail&&performance.now()<ignoreClick){e.preventDefault();e.stopPropagation()}
 },true);
 function closePastDays(){const n=new Date();n.setHours(0,0,0,0);let changed=false;for(let d=new Date(2026,11,1);d<n&&d<new Date(2028,0,1);d.setDate(d.getDate()+1)){const cells=getMonthData(d.getFullYear(),d.getMonth()).cells;for(const r of config.rows){const k=`${r.id}-${d.getDate()}`;if(!Number(cells[k]||0)){cells[k]=1;changed=true}}}if(changed)save();return changed}
 function refreshDate(){const now=dateKey(new Date());if(now!==lastDate){lastDate=now;selectToday();closePastDays();draw();}else if(closePastDays()){renderTable();renderScores()}}
